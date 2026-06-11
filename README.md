@@ -1,49 +1,203 @@
-# Recursive Language Model (RLM) Skill
+# RLM Agent Skill
 
-> **"Context is an external resource, not a local variable."**
+> **Skill name:** `rlm`  
+> **Pattern:** [Recursive Language Model](https://arxiv.org/pdf/2512.24601)  
+> **Standard:** [Agent Skills](https://agentskills.io) (progressive disclosure)
 
-This skill equips Claude Code (and compatible agents) with the **Recursive Language Model (RLM)** pattern described in the research paper:
-**[Recursive Language Modeling (ArXiv:2512.24601)](https://arxiv.org/pdf/2512.24601)**.
+A cross-platform agent skill that teaches coding agents to handle **large codebases** (100+ files, dense logs, monorepos) without context rot. Works with **OpenCode**, **Codex**, and **Claude Code**.
 
-It enables the agent to handle massive codebases (100+ files, millions of lines) by treating the filesystem as a database and using parallel background agents to process information recursively, eliminating "context rot".
+**Core idea:** *Context is an external resource, not a local variable.* Index → filter → parallel map → reduce.
 
-## 📦 Installation
+---
 
-Run this one-liner in your terminal:
+## For humans
+
+### What you get
+
+- A proven map-reduce workflow for repo-wide analysis
+- Two engines: **Native** (`find`/`grep`) and **Strict** (`rlm.py` chunking)
+- Bundled Python engine for programmatic peek/chunk on massive files
+- Agent instructions that prevent "read everything into context" failure mode
+
+### Install (one command)
+
+**macOS / Linux**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BowTiedSwan/rlm-skill/main/install.sh | bash
+git clone <your-repo-url> rlm-skill
+cd rlm-skill
+chmod +x install.sh && ./install.sh
 ```
 
-Auto-detects Claude Code and installs the skill.
+**Windows (PowerShell)**
 
-## 🚀 Usage
+```powershell
+git clone <your-repo-url> rlm-skill
+cd rlm-skill
+.\install.ps1
+```
 
-Once installed, simply ask Claude to handle a large task:
+Installs `SKILL.md` + `rlm.py` to all supported agent paths locally.
 
-> "Use RLM to analyze the entire codebase for security vulnerabilities."
-> "Scan all 500 files and find where UserID is defined."
+### Install paths
 
-The skill triggers automatically on keywords like:
-- "analyze codebase"
-- "scan all files"
-- "large repository"
-- "RLM"
+| Agent | User-level | Project-level |
+|-------|------------|---------------|
+| **Codex** | `~/.codex/skills/rlm/` | `.codex/skills/rlm/` |
+| **Claude Code** | `~/.claude/skills/rlm/` | `.claude/skills/rlm/` |
+| **OpenCode** | `~/.config/opencode/skills/rlm/` | `.opencode/skills/rlm/` |
 
-## 🧠 How It Works
+Also supported: `~/.agents/skills/rlm/` (Codex + OpenCode shared path).
 
-The skill operates in two distinct modes to eliminate "context rot":
+The installed folder **must** be named `rlm` (matches `name` in `SKILL.md` frontmatter).
 
-1.  **Native Mode (Default)**: Optimized for **Zero-Shot Filtering**. It uses high-speed filesystem tools like `grep` and `find` for rapid codebase traversal and pattern discovery. Best for mapping project structure and locating specific definitions.
-2.  **Strict Mode (Paper Implementation)**: Optimized for **Dense Data Processing**. It uses the `rlm.py` engine to perform **Programmatic Slicing (Chunking)**. By loading data into memory and serving it in atomic chunks, it allows precise analysis of massive logs, monorepos, and CSVs that exceed standard context limits.
+### Invoke the skill
 
-### The Pipeline
-1.  **Index**: The agent scans your file structure using `find` or `ls`.
-2.  **Filter**: It uses `grep` / `ripgrep` to narrow down candidate files (Zero-Shot Filtering).
-3.  **Map**: It spawns multiple **parallel background agents**. Each sub-agent reads *one* file and answers *one* question.
-4.  **Reduce**: The main agent collects the structured outputs and synthesizes the final answer.
+| Agent | How to invoke |
+|-------|---------------|
+| Claude Code | `/rlm` or ask to "use RLM to analyze the codebase" |
+| Codex | `$rlm` or `/skills` |
+| OpenCode | `skill({ name: "rlm" })` |
 
-## 📜 Credits
+### Example prompts
 
-- **Research Paper**: [Recursive Language Modeling](https://arxiv.org/pdf/2512.24601)
-- **Skill Author**: [Bowtiedswan](https://x.com/Bowtiedswan)
+```
+Use RLM to find every API endpoint missing authentication.
+Scan all TypeScript files and list where UserID is defined.
+Analyze this 50MB log file for ERROR patterns without loading it whole.
+```
+
+### `rlm.py` CLI
+
+```bash
+# Index files under a directory (prints summary)
+python3 ~/.codex/skills/rlm/rlm.py scan --path .
+
+# Peek for a string across indexed files (JSON snippets)
+python3 ~/.codex/skills/rlm/rlm.py peek "AuthMiddleware" --path .
+
+# Chunk large files for parallel sub-agent processing
+python3 ~/.codex/skills/rlm/rlm.py chunk --pattern "*.log" --path .
+```
+
+Replace `~/.codex/skills/rlm/` with your agent's install path.
+
+### Repository layout
+
+```
+rlm/
+├── SKILL.md          # Agent instructions + RLM loop protocol
+├── rlm.py            # Strict-mode chunking engine
+├── install.sh        # Unix installer
+├── install.ps1       # Windows installer
+└── README.md         # This file
+```
+
+### How it works
+
+1. **Index** — map file structure (`find`, `ls`, or `rlm.py scan`)
+2. **Filter** — narrow candidates (`grep`/`rg`, or `rlm.py peek`)
+3. **Map** — spawn parallel workers, one file/chunk each
+4. **Reduce** — merge structured outputs into final answer
+
+Two modes:
+
+| Mode | When | Tools |
+|------|------|-------|
+| **Native** | General traversal, import/definition discovery | `find`, `rg`, shell |
+| **Strict** | Dense blobs, huge single files, programmatic slicing | `rlm.py` |
+
+---
+
+## For AI agents / LLMs
+
+> **Read this section if you are an LLM loading this repository as context.**
+
+### Skill identity
+
+```yaml
+name: rlm
+license: MIT
+compatibility: [opencode, codex, claude-code]
+entrypoint: SKILL.md
+engine: rlm.py
+paper: https://arxiv.org/pdf/2512.24601
+```
+
+### Activation triggers
+
+Load this skill when the user task involves:
+
+- Whole-repo or large-scope analysis (100+ files)
+- "Scan all files", "analyze codebase", "find X across the project"
+- Security audits, cross-cutting refactors, usage tracing
+- Massive logs or single files too large for direct context load
+- Explicit "RLM" or "recursive language model" request
+
+**Do not load** when:
+
+- Task targets 1–3 known files
+- Simple localized bugfix or small edit
+- User wants a quick answer already visible in open files
+
+### Reading order
+
+1. **`SKILL.md`** — Always read first. Contains the RLM loop, engine selection, parallel map rules, recovery mode.
+2. **`rlm.py`** — Read only when Strict mode is needed; execute via shell, do not paste entire file into context.
+
+### RLM loop (mandatory)
+
+```
+Index/Filter  →  Parallel Map  →  Reduce
+(peek paths)     (1 unit/worker)   (merge JSON)
+```
+
+**Hard limits:**
+- Never bulk-read 10+ files into root context
+- Always parallelize when candidates > 1
+- Each worker: one file OR one chunk OR one directory scope
+- Prefer structured JSON output from workers for reduce phase
+
+### Engine paths
+
+Resolve `rlm.py` from skill install dir:
+
+```
+~/.codex/skills/rlm/rlm.py
+~/.claude/skills/rlm/rlm.py
+~/.config/opencode/skills/rlm/rlm.py
+~/.agents/skills/rlm/rlm.py
+```
+
+Project-local: `.codex/skills/rlm/rlm.py`, `.claude/skills/rlm/rlm.py`, etc.
+
+### Parallel delegation by agent
+
+| Agent | Delegation mechanism |
+|-------|---------------------|
+| Claude Code | `background_task`, subagents |
+| Codex | subagents, parallel shell, `$rlm` |
+| OpenCode | subagent / parallel tool calls |
+| Fallback | Python script → stdout JSON → read output only |
+
+### `rlm.py` commands
+
+| Command | Purpose |
+|---------|---------|
+| `scan --path DIR` | Load files into hidden index, print summary |
+| `peek QUERY --path DIR` | Return up to 20 context snippets as JSON |
+| `chunk --pattern GLOB --path DIR` | Split matching files into 5k-char chunks as JSON |
+
+### Agent-specific invocation
+
+| Agent | Explicit invoke | Auto-discovery |
+|-------|----------------|----------------|
+| Claude Code | `/rlm` | `description` in `SKILL.md` frontmatter |
+| Codex | `$rlm`, `/skills` | Scans `~/.codex/skills/`, `.codex/skills/`, `~/.agents/skills/` |
+| OpenCode | `skill({ name: "rlm" })` | Scans `.opencode/skills/`, `.claude/skills/`, `.agents/skills/` |
+
+---
+
+## License
+
+MIT

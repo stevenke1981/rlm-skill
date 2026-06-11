@@ -1,40 +1,48 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Install rlm skill for OpenCode, Codex, and Claude Code.
+# Copies from this repo directory — no remote download required.
 
-set -e
+set -euo pipefail
 
-REPO_BASE="https://raw.githubusercontent.com/BowTiedSwan/rlm-skill/main"
-CLAUDE_DIR="$HOME/.claude/skills"
-SKILL_DIR="$CLAUDE_DIR/rlm"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKILL_NAME="rlm"
 
 GREEN='\033[0;32m'
 GRAY='\033[0;90m'
 NC='\033[0m'
 
-echo ""
-echo -e "${GRAY}Detecting environment...${NC}"
+install_skill() {
+  local target_dir="$1"
+  local label="$2"
 
-if [ -d "$HOME/.claude" ]; then
-    echo -e "${GREEN}✓ Claude Code detected${NC}"
-    mkdir -p "$SKILL_DIR"
-    
-    echo -e "${GRAY}Downloading skill definition...${NC}"
-    curl -sSL "$REPO_BASE/SKILL.md" -o "$SKILL_DIR/SKILL.md"
-    
-    echo -e "${GRAY}Downloading python engine (rlm.py)...${NC}"
-    curl -sSL "$REPO_BASE/rlm.py" -o "$SKILL_DIR/rlm.py"
-    
-    echo ""
-    echo -e "${GREEN}> /rlm installed successfully${NC}"
-    echo -e "${GRAY}  Skill: $SKILL_DIR/SKILL.md${NC}"
-    echo -e "${GRAY}  Engine: $SKILL_DIR/rlm.py${NC}"
-    echo ""
-    exit 0
-else
-    echo "Claude Code directory (~/.claude) not found."
-    echo "Creating standard directory anyway..."
-    mkdir -p "$SKILL_DIR"
-    curl -sSL "$REPO_BASE/SKILL.md" -o "$SKILL_DIR/SKILL.md"
-    curl -sSL "$REPO_BASE/rlm.py" -o "$SKILL_DIR/rlm.py"
-    echo -e "${GREEN}> /rlm installed${NC}"
-    exit 0
-fi
+  mkdir -p "$target_dir"
+  cp "$SCRIPT_DIR/SKILL.md" "$target_dir/SKILL.md"
+  cp "$SCRIPT_DIR/rlm.py" "$target_dir/rlm.py"
+
+  echo -e "${GREEN}  ✓ ${label}${NC}"
+  echo -e "${GRAY}    → ${target_dir}/${NC}"
+}
+
+echo ""
+echo -e "${GRAY}Installing rlm skill from: ${SCRIPT_DIR}${NC}"
+echo ""
+
+# Claude Code
+install_skill "$HOME/.claude/skills/$SKILL_NAME" "Claude Code (~/.claude/skills/)"
+
+# Codex (native path)
+install_skill "$HOME/.codex/skills/$SKILL_NAME" "Codex (~/.codex/skills/)"
+
+# OpenCode + Codex (shared .agents path)
+install_skill "$HOME/.agents/skills/$SKILL_NAME" "OpenCode / Codex (~/.agents/skills/)"
+
+# OpenCode native path
+install_skill "$HOME/.config/opencode/skills/$SKILL_NAME" "OpenCode (~/.config/opencode/skills/)"
+
+echo ""
+echo -e "${GREEN}Done. Skill installed to all supported agent paths.${NC}"
+echo ""
+echo -e "${GRAY}Project-local install (optional):${NC}"
+echo -e "${GRAY}  cp -r ${SCRIPT_DIR} .codex/skills/${SKILL_NAME}${NC}"
+echo -e "${GRAY}  # or .agents/skills/ / .opencode/skills/ / .claude/skills/${SKILL_NAME}${NC}"
+echo ""
